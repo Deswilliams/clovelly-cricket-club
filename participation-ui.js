@@ -83,7 +83,12 @@ async function load(){
    el('summary-matches').textContent=String(participation.matches);el('summary-players').textContent=String(participation.players.filter(p=>p.played>0).length);el('summary-innings').textContent=String(participation.players.reduce((sum,p)=>sum+p.batted,0));
    el('coverage').textContent=`${participation.matches} completed matches · ${participation.players.length} named players`;
    el('updated').textContent=`Checked ${new Date(participation.updated).toLocaleString('en-AU',{dateStyle:'medium',timeStyle:'short',timeZone:'Australia/Sydney'})}`;
-   el('match-list').replaceChildren();for(const g of participation.games){const li=document.createElement('li');const a=document.createElement('a');a.href=g.source;a.target='_blank';a.rel='noopener';a.textContent=`${g.round} · ${g.date} · ${g.opponent}`;li.append(a);el('match-list').append(li);}draw();el('career-status').textContent=participation.players.length?'Loading career figures…':'';void loadCareer(participation);message(participation.matches?'':`No completed ${label} scorecards are available yet.`);
+   el('match-list').replaceChildren();for(const g of participation.games){const li=document.createElement('li');const a=document.createElement('a');a.href=g.source;a.target='_blank';a.rel='noopener';a.textContent=`${g.round} · ${g.date} · ${g.opponent}`;li.append(a);el('match-list').append(li);}draw();el('career-status').textContent=participation.players.length?'Loading career figures…':'';void loadCareer(participation);if (participation.missingScorecards) {
+     const total = participation.matches + participation.missingScorecards;
+     message(`Showing ${participation.matches} of ${total} completed ${label} matches. Season figures only include the scorecards that loaded.`);
+   } else {
+     message(participation.matches ? '' : `No completed ${label} scorecards are available yet.`);
+   }
  }catch(e){if(version!==loadVersion)return;el('dashboard').hidden=true;el('access').hidden=true;el('logout').hidden=true;el('admin-login').hidden=false;message(e.message);}
 }
 document.querySelectorAll('[data-grade]').forEach(button=>button.addEventListener('click',()=>{

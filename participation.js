@@ -122,11 +122,27 @@ export async function participationRequest(request,env){
       const list=await readJson(`${API}/scores/teams/${config.teamId}/matches?seasonId=${SEASON_ID}&jsconfig=eccn%3Atrue`);
       if(!Array.isArray(list.matches))throw new Error('Incomplete fixtures');
       const complete=list.matches.filter(m=>m.status==='COMPLETED').sort((a,b)=>(a.matchSchedule?.[0]?.startDateTime||'').localeCompare(b.matchSchedule?.[0]?.startDateTime||''));
-      const scorecards=[];
+      const scorecards = [];
+      let missingScorecards = 0;
       // Fetch in batches to respect Worker subrequest and service limits.
-      for(let i=0;i<complete.length;i+=5){scorecards.push(...await Promise.all(complete.slice(i,i+5).map(m=>readJson(`${API}/scores/matches/${m.id}?responseModifier=includeScorecard&jsconfig=eccn%3Atrue`))));}
+      for (let i = 0; i < complete.length; i += 5) {
+        const batch = await Promise.allSettled(complete.slice(i, i + 5).map(async match => {
+          const scorecard = await readJson(`${API}/scores/matches/${match.id}?responseModifier=includeScorecard&jsconfig=eccn%3Atrue`);
+          if (scorecard.id !== match.id || aggregateParticipation([scorecard], {}, config.teamId).matches !== 1) {
+            throw new Error('Incomplete scorecard');
+          }
+          return scorecard;
+        }));
+        for (const result of batch) {
+          if (result.status === 'fulfilled') scorecards.push(result.value);
+          else missingScorecards++;
+        }
+      }
+      if (complete.length && !scorecards.length) {
+        return respond({error:'No completed scorecards could be loaded. Please try again shortly.'},502);
+      }
       const roles={...initialRoles,...(await env.PARTICIPATION_STORE.get('second-grade-roles','json')||{}),...(await env.PARTICIPATION_STORE.get('player-roles','json')||{})};
-      return respond({...aggregateParticipation(scorecards,roles,config.teamId),grade,gradeLabel:config.label,role:auth?.role==='admin'?'admin':'public',updated:new Date().toISOString()});
+      return respond({...aggregateParticipation(scorecards,roles,config.teamId),missingScorecards,grade,gradeLabel:config.label,role:auth?.role==='admin'?'admin':'public',updated:new Date().toISOString()});
     }catch{return respond({error:'The latest scorecards could not be loaded. Please try again shortly.'},502);}
   }
   return respond({error:'Not found'},404);

@@ -4,7 +4,7 @@ let participation;
 const gradeLabels={'2':'Second Grade','4':'Fourth Grade'};
 let currentGrade=new URLSearchParams(location.search).get('grade')==='4'?'4':'2';
 let loadVersion=0;
-let sortColumn='batted',sortDirection='desc';
+let sortColumn='battingRank',sortDirection='asc';
 function message(text){el('message').textContent=text;}
 const percentage=value=>value===null||value===undefined?'—':`${Math.round(value*100)}%`;
 const orderFigure=(count,pct)=>`${count} (${percentage(pct)})`;
@@ -46,9 +46,9 @@ function drawSort(){
   const next=active?(sortDirection==='desc'?'asc':'desc'):(isText||key==='battingRank')?'asc':'desc';
   button.setAttribute('aria-label',`Sort ${button.dataset.label}: ${isText?(next==='asc'?'A to Z':'Z to A'):(key==='battingRank'?(next==='asc'?'highest rank first':'lowest rank first'):(next==='desc'?'most first':'least first'))}`);
  }
- const label=sortColumn==='batted'?'Batting opportunity':document.querySelector(`[data-sort="${sortColumn}"]`).dataset.label;
+ const label=sortColumn==='battingRank'?'Batting opportunity':document.querySelector(`[data-sort="${sortColumn}"]`).dataset.label;
  el('sort-summary').textContent=`${label} · ${textColumn?(sortDirection==='asc'?'A–Z':'Z–A'):(sortColumn==='battingRank'?(sortDirection==='asc'?'highest rank first':'lowest rank first'):(sortDirection==='desc'?'most first':'least first'))}`;
- el('reset-sort').hidden=sortColumn==='batted'&&sortDirection==='desc';
+ el('reset-sort').hidden=sortColumn==='battingRank'&&sortDirection==='asc';
 }
 function draw(){
  const players=[...participation.players].sort(comparePlayers);
@@ -92,7 +92,7 @@ async function load(){
  }catch(e){if(version!==loadVersion)return;el('dashboard').hidden=true;el('access').hidden=true;el('logout').hidden=true;el('admin-login').hidden=false;message(e.message);}
 }
 document.querySelectorAll('[data-grade]').forEach(button=>button.addEventListener('click',()=>{
- const grade=button.dataset.grade;if(grade===currentGrade)return;currentGrade=grade;sortColumn='batted';sortDirection='desc';
+ const grade=button.dataset.grade;if(grade===currentGrade)return;currentGrade=grade;sortColumn='battingRank';sortDirection='asc';
  const url=new URL(location.href);if(grade==='2')url.searchParams.delete('grade');else url.searchParams.set('grade',grade);history.replaceState(null,'',url);void load();
 }));
 el('admin-login').addEventListener('click',()=>{el('access').hidden=!el('access').hidden;if(!el('access').hidden)el('code').focus();});
@@ -103,7 +103,7 @@ document.querySelectorAll('.column-sort').forEach(button=>button.addEventListene
  sortDirection=sortColumn===column?(sortDirection==='desc'?'asc':'desc'):(column==='name'||column==='category'||column==='battingRank'?'asc':'desc');
  sortColumn=column;if(participation)draw();
 }));
-el('reset-sort').addEventListener('click',()=>{sortColumn='batted';sortDirection='desc';if(participation)draw();});
+el('reset-sort').addEventListener('click',()=>{sortColumn='battingRank';sortDirection='asc';if(participation)draw();});
 el('edit').addEventListener('click',()=>{el('role-list').replaceChildren();for(const player of [...participation.players].sort((a,b)=>a.name.localeCompare(b.name))){const label=document.createElement('label');label.textContent=player.name;const select=document.createElement('select');select.dataset.player=player.id;select.required=true;const empty=document.createElement('option');empty.value='';empty.textContent='Choose role';select.append(empty);for(const category of categories){const o=document.createElement('option');o.value=category;o.textContent=category;select.append(o);}select.value=categories.includes(player.category)?player.category:'';label.append(select);el('role-list').append(label);}el('roles').hidden=false;el('roles').scrollIntoView({behavior:'smooth',block:'start'});});
 el('cancel').addEventListener('click',()=>el('roles').hidden=true);
 el('roles').addEventListener('submit',async event=>{event.preventDefault();const button=event.currentTarget.querySelector('button[type="submit"]');button.disabled=true;try{const roles=Object.fromEntries([...el('role-list').querySelectorAll('select')].map(s=>[s.dataset.player,s.value]));await api('/api/participation-roles',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({roles})});el('roles').hidden=true;await load();message('Bowling roles saved.');}catch(e){message(e.message);}finally{button.disabled=false;}});

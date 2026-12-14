@@ -36,6 +36,7 @@ export function dismissalCount(bat){
  return null;
 }
 const statNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0?Number(value):null;
+const MIN_OPPORTUNITY_BALLS = 12;
 export function aggregateParticipation(matches, roles = {}, teamId = TEAM_ID) {
   const players = new Map(); const games = [];
   for (const match of matches) {
@@ -48,25 +49,32 @@ export function aggregateParticipation(matches, roles = {}, teamId = TEAM_ID) {
     for (const player of team.players) {
       if (!named(player.name) || !player.participantId) continue;
       const id = player.participantId;
-      if (!players.has(id)) players.set(id,{id,name:player.name,category:roles[id] || 'Not set',played:0,batted:0,gamesBatted:0,top:0,middle:0,lower:0,otherPositions:0,positionsMissing:0,gamesBowled:0,balls:0,seasonRuns:0,seasonDismissals:0,seasonWickets:0,seasonBattingIncomplete:false,seasonBowlingIncomplete:false});
+      if (!players.has(id)) players.set(id,{id,name:player.name,category:roles[id] || 'Not set',played:0,battingInnings:0,unverifiedInnings:0,batted:0,gamesBatted:0,top:0,middle:0,lower:0,otherPositions:0,positionsMissing:0,gamesBowled:0,balls:0,seasonRuns:0,seasonDismissals:0,seasonWickets:0,seasonBattingIncomplete:false,seasonBowlingIncomplete:false});
       const total = players.get(id);
       const bats = battingInnings.flatMap(i=>i.batting||[]).filter(b=>b.participantId===id && b.dismissalType !== 'Did Not Bat');
       const bowls = bowlingInnings.flatMap(i=>i.bowling||[]).filter(b=>b.participantId===id);
       const balls = bowls.reduce((sum,b)=>sum+ballsFromOvers(b.oversBowled),0);
       // Club definition: a team listing, DNB entry or fielding entry alone is not a played match.
       if (bats.length || balls > 0) total.played++;
-      total.batted += bats.length;
-      if (bats.length) total.gamesBatted++;
+      total.battingInnings += bats.length;
+      const opportunitiesBeforeMatch = total.batted;
       for(const bat of bats) {
         const runs=statNumber(bat.runsScored),out=dismissalCount(bat);
         if(runs===null||out===null)total.seasonBattingIncomplete=true;
         total.seasonRuns+=runs??0;total.seasonDismissals+=out??0;
+        const ballsFaced = statNumber(bat.ballsFaced);
+        if (out !== 1 && !(ballsFaced >= MIN_OPPORTUNITY_BALLS)) {
+          if (ballsFaced === null || out === null) total.unverifiedInnings++;
+          continue;
+        }
+        total.batted++;
         if (bat.batOrder >= 1 && bat.batOrder <= 5) total.top++;
         else if (bat.batOrder >= 6 && bat.batOrder <= 8) total.middle++;
         else if (bat.batOrder >= 9 && bat.batOrder <= 11) total.lower++;
         else if (bat.batOrder >= 12) total.otherPositions++;
         else total.positionsMissing++;
       }
+      if (total.batted > opportunitiesBeforeMatch) total.gamesBatted++;
       if (balls > 0) total.gamesBowled++;
       total.balls += balls;
       for(const bowl of bowls){const wickets=statNumber(bowl.wicketsTaken);if(wickets===null)total.seasonBowlingIncomplete=true;total.seasonWickets+=wickets??0;}

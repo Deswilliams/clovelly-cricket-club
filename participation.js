@@ -36,6 +36,10 @@ export function dismissalCount(bat){
  return null;
 }
 const statNumber=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0?Number(value):null;
+// Second Grade, Round 10 vs Botany United. Des confirmed his final innings was a four-ball cameo.
+const ROUND_10_BOTANY_MATCH = '23ce483b-9c26-41c3-8505-151197c843df';
+const DES_WILLIAMS = '36c7996d-68f5-4a59-8190-b12644c25ff9';
+
 export function aggregateParticipation(matches, roles = {}, teamId = TEAM_ID) {
   const players = new Map(); const games = [];
   for (const match of matches) {
@@ -55,12 +59,17 @@ export function aggregateParticipation(matches, roles = {}, teamId = TEAM_ID) {
       const balls = bowls.reduce((sum,b)=>sum+ballsFromOvers(b.oversBowled),0);
       // Club definition: a team listing, DNB entry or fielding entry alone is not a played match.
       if (bats.length || balls > 0) total.played++;
-      total.batted += bats.length;
-      if (bats.length) total.gamesBatted++;
+      const excludedBat = teamId === TEAM_ID && match.id === ROUND_10_BOTANY_MATCH && id === DES_WILLIAMS
+        ? bats.at(-1)
+        : undefined;
+      const opportunities = bats.length - Number(excludedBat !== undefined);
+      total.batted += opportunities;
+      if (opportunities) total.gamesBatted++;
       for(const bat of bats) {
         const runs=statNumber(bat.runsScored),out=dismissalCount(bat);
         if(runs===null||out===null)total.seasonBattingIncomplete=true;
         total.seasonRuns+=runs??0;total.seasonDismissals+=out??0;
+        if (bat === excludedBat) continue;
         if (bat.batOrder >= 1 && bat.batOrder <= 5) total.top++;
         else if (bat.batOrder >= 6 && bat.batOrder <= 8) total.middle++;
         else if (bat.batOrder >= 9 && bat.batOrder <= 11) total.lower++;

@@ -17,6 +17,17 @@ export function oversFromBalls(balls) { return `${Math.floor(balls / 6)}.${balls
 export function compareBattingOpportunity(a,b) {
   return b.batted-a.batted || b.top-a.top || b.middle-a.middle || a.name.localeCompare(b.name);
 }
+function rankBattingOpportunity(players) {
+  const ordered = players.sort(compareBattingOpportunity);
+  const qualifies = player => player.batted >= 5 && player.battedPct != null;
+  const qualified = ordered.filter(qualifies).sort((a,b) => b.battedPct - a.battedPct || compareBattingOpportunity(a,b));
+  let next = 0;
+  // Keep players below the threshold in their original ranking positions.
+  return ordered.map((player,index) => ({
+    ...(qualifies(player) ? qualified[next++] : player),
+    battingRank: index + 1
+  }));
+}
 const dismissedTypes=new Set(['bowled','caught','caught and bowled','lbw','run out','stumped','hit wicket','obstructing the field','obstructing field','timed out','retired out','handled the ball','hit the ball twice']);
 export function dismissalCount(bat){
  const type=String(bat.dismissalType||'').trim().toLowerCase();
@@ -61,7 +72,7 @@ export function aggregateParticipation(matches, roles = {}, teamId = TEAM_ID) {
       for(const bowl of bowls){const wickets=statNumber(bowl.wicketsTaken);if(wickets===null)total.seasonBowlingIncomplete=true;total.seasonWickets+=wickets??0;}
     }
   }
-  return {matches:games.length,games,players:[...players.values()].map(p=>({...p,seasonBattingAverage:!p.seasonBattingIncomplete&&p.seasonDismissals?p.seasonRuns/p.seasonDismissals:null,seasonWickets:p.seasonBowlingIncomplete?null:p.seasonWickets,battedPct:p.played?p.gamesBatted/p.played:null,topPct:p.batted?p.top/p.batted:null,middlePct:p.batted?p.middle/p.batted:null,lowerPct:p.batted?p.lower/p.batted:null,gamesBowled:p.category==='Not a bowler'?null:p.gamesBowled,overs:p.category==='Not a bowler'?null:oversFromBalls(p.balls)})).sort(compareBattingOpportunity).map((p,index)=>({...p,battingRank:index+1}))};
+  return {matches:games.length,games,players:rankBattingOpportunity([...players.values()].map(p=>({...p,seasonBattingAverage:!p.seasonBattingIncomplete&&p.seasonDismissals?p.seasonRuns/p.seasonDismissals:null,seasonWickets:p.seasonBowlingIncomplete?null:p.seasonWickets,battedPct:p.played?p.gamesBatted/p.played:null,topPct:p.batted?p.top/p.batted:null,middlePct:p.batted?p.middle/p.batted:null,lowerPct:p.batted?p.lower/p.batted:null,gamesBowled:p.category==='Not a bowler'?null:p.gamesBowled,overs:p.category==='Not a bowler'?null:oversFromBalls(p.balls)})))};
 }
 async function readJson(url) {
   const response=await fetch(url,{headers:{Accept:'application/json'},cf:{cacheTtl:300,cacheEverything:true}});
